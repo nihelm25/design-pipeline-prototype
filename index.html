@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design Pipeline — Jira Prototype</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --jira-blue:#1868DB;
+    --jira-border:#DFE1E6;
+    --jira-bg:#F4F5F7;
+    --jira-text:#172B4D;
+    --jira-text-secondary:#626F86;
+    --jira-text-muted:#8993A4;
+    --pill-todo-bg:#DCDFE4;
+    --pill-todo-text:#44546F;
+    --green-bg:#DCFFF1;
+    --green-text:#006644;
+    --green-border:#57D9A3;
+    --green-accent:#00875A;
+    --amber-bg:#FFF7E6;
+    --amber-text:#974F0C;
+    --amber-border:#FFC400;
+    --amber-accent:#FF991F;
+    --blue-bg:#DEEBFF;
+    --blue-text:#0747A6;
+    --blue-border:#4C9AFF;
+    --blue-accent:#0065FF;
+    --panel-bg:#F8FAFB;
+    --panel-accent:#0B6E6E;
+    --panel-accent-light:#E6F4F4;
+    --panel-accent-hover:#095C5C;
+    --card-bg:#fff;
+    --card-border:#E4E7EB;
+    --card-radius:8px;
+    --font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
+  }
+  html{font-size:14px}
+  body{font-family:var(--font);color:var(--jira-text);background:var(--jira-bg);overflow:hidden;height:100vh;display:flex;flex-direction:column}
+
+  /* ─── Top bar ─── */
+  .topbar{height:56px;background:#fff;border-bottom:1px solid var(--jira-border);display:flex;align-items:center;padding:0 16px;gap:12px;flex-shrink:0;z-index:100}
+  .topbar-logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--jira-blue);text-decoration:none}
+  .topbar-logo svg{width:28px;height:28px}
+  .topbar-nav{display:flex;gap:4px;margin-left:8px}
+  .topbar-nav-item{padding:6px 12px;border-radius:4px;font-size:13.5px;color:var(--jira-text);cursor:default;font-weight:500}
+  .topbar-nav-item:hover{background:#F1F2F4}
+  .topbar-search{flex:1;max-width:480px;margin:0 auto}
+  .topbar-search input{width:100%;height:36px;border:1px solid var(--jira-border);border-radius:6px;padding:0 12px 0 36px;font-size:13px;color:var(--jira-text);background:#F4F5F7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%238993A4' viewBox='0 0 24 24'%3E%3Cpath d='M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z'/%3E%3C/svg%3E") 10px center no-repeat;outline:none;transition:border-color .15s}
+  .topbar-search input:focus{border-color:var(--jira-blue);background-color:#fff}
+  .topbar-right{display:flex;align-items:center;gap:8px}
+  .btn-create{background:var(--jira-blue);color:#fff;border:none;padding:0 16px;height:36px;border-radius:4px;font-size:13.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .topbar-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--jira-text-secondary)}
+  .topbar-icon:hover{background:#F1F2F4}
+  .topbar-avatar{width:32px;height:32px;border-radius:50%;background:var(--panel-accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;cursor:pointer}
+
+  /* ─── Layout ─── */
+  .layout{display:flex;flex:1;overflow:hidden}
+
+  /* ─── Sidebar ─── */
+  .sidebar{width:240px;background:#fff;border-right:1px solid var(--jira-border);overflow-y:auto;flex-shrink:0;padding:12px 0;display:flex;flex-direction:column}
+  .sidebar-label{font-size:11px;font-weight:700;color:var(--jira-text-muted);text-transform:uppercase;letter-spacing:.5px;padding:8px 20px 4px}
+  .sidebar-item{display:flex;align-items:center;gap:10px;padding:7px 20px;font-size:13.5px;color:var(--jira-text-secondary);cursor:pointer;font-weight:400}
+  .sidebar-item:hover{background:#F1F2F4}
+  .sidebar-item.active{background:#E9F2FF;color:var(--jira-blue);font-weight:600}
+  .sidebar-item svg{width:18px;height:18px;flex-shrink:0;opacity:.7}
+  .sidebar-item.active svg{opacity:1}
+  .sidebar-project{display:flex;align-items:center;gap:10px;padding:7px 20px;font-size:13.5px;font-weight:600;color:var(--jira-text);cursor:default}
+  .sidebar-project-icon{width:24px;height:24px;border-radius:4px;background:linear-gradient(135deg,#4C9AFF,#2684FF);display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;font-weight:700}
+  .sidebar-chevron{margin-left:auto;opacity:.4;font-size:12px}
+  .sidebar-divider{height:1px;background:var(--jira-border);margin:8px 16px}
+
+  /* ─── Main content ─── */
+  .main-content{flex:1;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+
+  /* ─── List view ─── */
+  .list-view{padding:24px 32px;overflow-y:auto;flex:1}
+  .project-header{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  .project-header-icon{width:28px;height:28px;border-radius:6px;background:linear-gradient(135deg,#FF7452,#FF5630);display:flex;align-items:center;justify-content:center}
+  .project-header h1{font-size:22px;font-weight:700;color:var(--jira-text)}
+  .project-breadcrumb{font-size:12.5px;color:var(--jira-text-muted);margin-bottom:16px}
+
+  .project-tabs{display:flex;gap:0;border-bottom:2px solid var(--jira-border);margin-bottom:20px}
+  .project-tab{padding:10px 16px;font-size:13.5px;font-weight:500;color:var(--jira-text-secondary);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;display:flex;align-items:center;gap:6px}
+  .project-tab:hover{color:var(--jira-text)}
+  .project-tab.active{color:var(--jira-blue);border-bottom-color:var(--jira-blue);font-weight:600}
+  .project-tab svg{width:16px;height:16px}
+
+  .list-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+  .toolbar-btn{padding:6px 12px;border:1px solid var(--jira-border);border-radius:4px;font-size:13px;color:var(--jira-text-secondary);background:#fff;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:500}
+  .toolbar-btn:hover{background:#F4F5F7}
+  .toolbar-btn svg{width:16px;height:16px}
+  .toolbar-search{padding:6px 12px;border:1px solid var(--jira-border);border-radius:4px;font-size:13px;color:var(--jira-text);background:#fff;width:180px;outline:none}
+  .toolbar-search:focus{border-color:var(--jira-blue)}
+  .toolbar-avatar{width:28px;height:28px;border-radius:50%;background:var(--panel-accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px var(--jira-border)}
+  .toolbar-right{margin-left:auto;font-size:12.5px;color:var(--jira-text-muted)}
+
+  /* ─── Ticket table ─── */
+  .ticket-table{width:100%;border-collapse:collapse}
+  .ticket-table thead th{text-align:left;padding:10px 12px;font-size:11.5px;font-weight:700;color:var(--jira-text-muted);text-transform:uppercase;letter-spacing:.3px;border-bottom:2px solid var(--jira-border);background:#FAFBFC}
+  .ticket-table tbody tr{cursor:pointer;transition:background .1s}
+  .ticket-table tbody tr:hover{background:#F4F5F7}
+  .ticket-table td{padding:12px;border-bottom:1px solid var(--jira-border);font-size:13.5px;vertical-align:middle}
+  .td-work{display:flex;align-items:center;gap:8px}
+  .td-work .task-icon{width:18px;height:18px;border-radius:3px;background:var(--jira-blue);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .td-work .task-icon svg{width:12px;height:12px;fill:#fff}
+  .td-key{color:var(--jira-blue);font-weight:600;white-space:nowrap;margin-right:8px}
+  .td-summary{color:var(--jira-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px;display:inline-block}
+  .td-user{display:flex;align-items:center;gap:8px}
+  .td-avatar{width:24px;height:24px;border-radius:50%;background:var(--panel-accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0}
+  .td-priority{display:flex;align-items:center;gap:6px}
+  .td-priority svg{width:16px;height:16px}
+  .td-status select{padding:3px 8px;border:1px solid var(--jira-border);border-radius:3px;font-size:11.5px;font-weight:700;text-transform:uppercase;background:#DCDFE4;color:#44546F;appearance:none;cursor:pointer;letter-spacing:.3px}
+  .table-footer{padding:12px;font-size:12.5px;color:var(--jira-text-muted);display:flex;align-items:center;gap:8px}
+
+  /* ─── Detail view ─── */
+  .detail-view{display:none;flex-direction:column;flex:1;overflow:hidden}
+  .detail-view.active{display:flex}
+
+  .detail-back{display:flex;align-items:center;gap:6px;padding:12px 24px;border-bottom:1px solid var(--jira-border);font-size:13px;color:var(--jira-text-secondary);cursor:pointer;background:#FAFBFC;flex-shrink:0}
+  .detail-back:hover{background:#F1F2F4;color:var(--jira-blue)}
+  .detail-back svg{width:16px;height:16px}
+
+  .detail-columns{display:flex;flex:1 1 0;min-height:0}
+
+  .ticket-col{flex:0 0 55%;overflow-y:auto;padding:24px 28px;border-right:1px solid var(--jira-border);height:100%}
+  .breadcrumb{font-size:12.5px;color:var(--jira-text-muted);margin-bottom:16px;display:flex;align-items:center;gap:4px}
+  .breadcrumb a{color:var(--jira-text-secondary);text-decoration:none}
+  .breadcrumb a:hover{text-decoration:underline;color:var(--jira-blue)}
+  .breadcrumb .sep{color:var(--jira-text-muted)}
+
+  .ticket-header{margin-bottom:20px}
+  .ticket-title{font-size:20px;font-weight:700;color:var(--jira-text);line-height:1.3}
+  .ticket-meta{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .status-pill{padding:3px 10px;border-radius:4px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+  .status-todo{background:var(--pill-todo-bg);color:var(--pill-todo-text)}
+
+  .ticket-body{margin-top:20px}
+  .ticket-section{margin-bottom:20px}
+  .ticket-section h3{font-size:13.5px;font-weight:700;color:var(--jira-text);margin-bottom:6px}
+  .ticket-section p{font-size:13px;line-height:1.65;color:var(--jira-text)}
+  .ticket-section ul{list-style:disc;padding-left:20px}
+  .ticket-section li{font-size:13px;line-height:1.65;color:var(--jira-text);margin-bottom:3px}
+  .ticket-section code{background:#F1F2F4;padding:1px 6px;border-radius:3px;font-size:12px;color:#403294}
+
+  .priority-badge{display:inline-flex;align-items:center;gap:4px}
+  .priority-badge svg{width:14px;height:14px}
+
+  /* ─── Details panel (inline collapsible) ─── */
+  .details-panel{margin:20px 0;border:1px solid var(--jira-border);border-radius:8px;background:#fff;overflow:hidden}
+  .details-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;cursor:pointer;user-select:none}
+  .details-header:hover{background:#FAFBFC}
+  .details-header-left{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:var(--jira-text)}
+  .details-chevron{width:16px;height:16px;color:var(--jira-text-muted);transition:transform .15s}
+  .details-panel.collapsed .details-chevron{transform:rotate(-90deg)}
+  .details-panel.collapsed .details-body{display:none}
+  .details-gear{width:18px;height:18px;color:var(--jira-text-muted);cursor:pointer;opacity:.5}
+  .details-gear:hover{opacity:1}
+  .details-body{border-top:1px solid var(--jira-border)}
+  .details-grid{display:grid;grid-template-columns:1fr 1fr;gap:0}
+  .details-row{display:flex;align-items:center;padding:8px 14px;border-bottom:1px solid #F4F5F7}
+  .details-label{flex:0 0 100px;font-size:12px;color:var(--jira-text-muted);font-weight:500}
+  .details-value{flex:1;font-size:12.5px;color:var(--jira-text);display:flex;align-items:center;gap:6px}
+  .details-avatar{width:20px;height:20px;border-radius:50%;background:var(--panel-accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:700;flex-shrink:0}
+  .details-none{color:var(--jira-text-muted)}
+  .details-sprint-link{color:var(--jira-blue);text-decoration:none;font-weight:500}
+  .details-sprint-link:hover{text-decoration:underline}
+
+  .comments-section{margin-top:28px;border-top:1px solid var(--jira-border);padding-top:20px}
+  .comments-section h3{font-size:13.5px;font-weight:700;margin-bottom:14px;color:var(--jira-text)}
+  .comment{display:flex;gap:10px;margin-bottom:14px}
+  .comment-avatar{width:28px;height:28px;border-radius:50%;background:#DFE1E6;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--jira-text-muted);flex-shrink:0}
+  .comment-body{flex:1}
+  .comment-author{font-size:12.5px;font-weight:600;color:var(--jira-text)}
+  .comment-date{font-size:11px;color:var(--jira-text-muted);margin-left:6px;font-weight:400}
+  .comment-text{font-size:12.5px;line-height:1.55;color:var(--jira-text-secondary);margin-top:3px}
+
+  /* ─── AI Panel ─── */
+  .panel-col{flex:0 0 38%;overflow-y:auto;background:var(--panel-bg);height:100%}
+  .panel-header{padding:18px 24px 14px;border-bottom:1px solid var(--card-border);background:#fff;position:sticky;top:0;z-index:10}
+  .panel-title{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--panel-accent)}
+  .panel-title svg{width:20px;height:20px}
+  .panel-subtitle{font-size:12px;color:var(--jira-text-muted);margin-top:3px}
+  .panel-body{padding:20px 24px 40px}
+
+  .analyze-btn{width:100%;padding:12px;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s;background:var(--jira-blue);color:#fff;margin-bottom:20px}
+  .analyze-btn:hover{background:#0050B3;transform:translateY(-1px);box-shadow:0 4px 12px rgba(24,104,219,.25)}
+  .analyze-btn:active{transform:translateY(0)}
+  .analyze-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+  .analyze-btn svg{width:18px;height:18px}
+
+  .panel-empty{text-align:center;padding:40px 24px;color:var(--jira-text-muted);font-size:13px;line-height:1.6}
+  .panel-empty svg{width:40px;height:40px;margin-bottom:10px;opacity:.3}
+
+  /* Loading */
+  .skeleton{height:14px;background:linear-gradient(90deg,#E8EAED 25%,#F1F2F4 50%,#E8EAED 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:4px;margin-bottom:10px}
+  .skeleton.w40{width:40%}.skeleton.w60{width:60%}.skeleton.w80{width:80%}.skeleton.w100{width:100%}
+  .skeleton.h20{height:20px;margin-bottom:14px}
+  @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+  /* Response states */
+  .response-status{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+  .response-pill{padding:5px 14px;border-radius:20px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+  .response-pill svg{width:14px;height:14px}
+  .pill-green{background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-border)}
+  .pill-amber{background:var(--amber-bg);color:var(--amber-text);border:1px solid var(--amber-border)}
+  .pill-blue{background:var(--blue-bg);color:var(--blue-text);border:1px solid var(--blue-border)}
+  .response-confidence{font-size:11.5px;color:var(--jira-text-muted);font-weight:500}
+
+  .brief-card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:var(--card-radius);padding:16px;margin-bottom:12px}
+  .brief-card-header{font-size:11.5px;font-weight:700;color:var(--jira-text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+  .brief-card-header svg{width:14px;height:14px;opacity:.6}
+  .brief-card p,.brief-card li{font-size:13px;line-height:1.6;color:var(--jira-text)}
+  .brief-card ul{list-style:none;padding:0}
+  .brief-card li{padding:4px 0;padding-left:18px;position:relative}
+  .brief-card li::before{content:"";position:absolute;left:0;top:11px;width:6px;height:6px;border-radius:50%;background:var(--panel-accent);opacity:.4}
+  .brief-card .out-of-scope li::before{background:var(--jira-text-muted)}
+
+  .assumption-callout{background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:6px;padding:10px 12px;margin-top:8px;font-size:12.5px;line-height:1.55;color:var(--amber-text);display:flex;gap:8px;align-items:flex-start}
+  .assumption-callout svg{width:16px;height:16px;flex-shrink:0;margin-top:1px}
+  .assumption-callout strong{font-weight:700}
+
+  .edge-case-card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:var(--card-radius);padding:14px 16px;margin-bottom:8px}
+  .edge-case-card .ec-title{font-size:12.5px;font-weight:700;color:var(--jira-text);display:flex;align-items:center;gap:6px;margin-bottom:6px}
+  .edge-case-card .ec-title svg{width:14px;height:14px;color:var(--amber-accent)}
+  .edge-case-card .ec-body{font-size:12.5px;line-height:1.55;color:var(--jira-text-secondary)}
+  .edge-case-card .ec-decision{font-size:12px;font-weight:600;margin-top:6px;display:flex;align-items:center;gap:4px}
+  .ec-decision.needs-clarification{color:var(--amber-accent)}
+  .ec-decision.design-decision{color:var(--panel-accent)}
+
+  .clarify-intro{font-size:13px;line-height:1.6;color:var(--jira-text-secondary);margin-bottom:16px;padding:14px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:var(--card-radius)}
+  .clarify-question{background:var(--card-bg);border:1px solid var(--card-border);border-radius:var(--card-radius);padding:14px 16px;margin-bottom:8px;display:flex;gap:12px}
+  .clarify-num{width:24px;height:24px;border-radius:50%;background:var(--blue-bg);color:var(--blue-text);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;border:1px solid var(--blue-border)}
+  .clarify-body{flex:1}
+  .clarify-body strong{font-size:12.5px;font-weight:700;color:var(--jira-text);display:block;margin-bottom:3px}
+  .clarify-body p{font-size:12.5px;line-height:1.55;color:var(--jira-text-secondary)}
+
+  .missing-section{margin-bottom:14px}
+  .missing-section h4{font-size:12px;font-weight:700;color:var(--jira-text-muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px}
+  .missing-tag{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:4px;font-size:11.5px;font-weight:600;margin-right:6px;margin-bottom:6px}
+  .missing-tag.critical{background:#FFEBE6;color:#BF2600;border:1px solid #FF8F73}
+  .missing-tag.important{background:var(--amber-bg);color:var(--amber-text);border:1px solid var(--amber-border)}
+
+  .panel-actions{display:flex;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--card-border)}
+  .btn-primary{flex:1;padding:10px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+  .btn-secondary{flex:1;padding:10px;border:1px solid var(--card-border);border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;background:#fff;color:var(--jira-text);transition:all .15s}
+  .btn-secondary:hover{background:#F4F5F7}
+  .btn-green{background:var(--green-accent);color:#fff}.btn-green:hover{background:#006644}
+  .btn-amber{background:var(--amber-accent);color:#fff}.btn-amber:hover{background:var(--amber-text)}
+  .btn-blue{background:var(--blue-accent);color:#fff}.btn-blue:hover{background:var(--blue-text)}
+  .btn-primary:disabled{opacity:.6;cursor:not-allowed;pointer-events:none}
+
+  .section-divider{height:1px;background:var(--card-border);margin:16px 0}
+  .gap-banner{background:#FFEBE6;border:1px solid #FF8F73;border-radius:6px;padding:10px 12px;font-size:12px;color:#BF2600;line-height:1.5;display:flex;gap:8px;margin-bottom:12px}
+  .gap-banner svg{flex-shrink:0;margin-top:1px}
+  .gap-tag{display:inline-block;background:#FFEBE6;border:1px solid #FF8F73;color:#BF2600;font-size:11px;font-weight:600;padding:2px 8px;border-radius:4px;margin:2px 2px}
+
+  /* ─── Toast notification ─── */
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--jira-text);color:#fff;padding:12px 20px;border-radius:8px;font-size:13px;font-weight:500;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:9999;opacity:0;transition:all .3s ease;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast svg{width:18px;height:18px;flex-shrink:0}
+
+  /* ─── Edit mode overlay ─── */
+  .edit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s ease}
+  .edit-modal{background:#fff;border-radius:12px;width:480px;max-height:80vh;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .edit-modal-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--jira-border)}
+  .edit-modal-header h3{font-size:15px;font-weight:700;color:var(--jira-text)}
+  .edit-modal-close{width:28px;height:28px;border:none;background:none;cursor:pointer;border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--jira-text-muted)}
+  .edit-modal-close:hover{background:#F1F2F4}
+  .edit-modal-body{padding:20px;overflow-y:auto;max-height:60vh}
+  .edit-modal-body textarea{width:100%;min-height:120px;border:1px solid var(--jira-border);border-radius:6px;padding:10px;font-family:var(--font);font-size:13px;color:var(--jira-text);resize:vertical;outline:none}
+  .edit-modal-body textarea:focus{border-color:var(--jira-blue);box-shadow:0 0 0 2px rgba(24,104,219,.15)}
+  .edit-modal-body label{display:block;font-size:12px;font-weight:600;color:var(--jira-text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.3px}
+  .edit-modal-body .edit-field{margin-bottom:16px}
+  .edit-modal-footer{display:flex;justify-content:flex-end;gap:8px;padding:16px 20px;border-top:1px solid var(--jira-border)}
+  .edit-modal-footer button{padding:8px 16px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer}
+  .edit-modal-footer .edit-cancel{border:1px solid var(--jira-border);background:#fff;color:var(--jira-text)}
+  .edit-modal-footer .edit-cancel:hover{background:#F4F5F7}
+  .edit-modal-footer .edit-save{border:none;background:var(--jira-blue);color:#fff}
+  .edit-modal-footer .edit-save:hover{background:#0050B3}
+
+  /* ─── Designer notes (annotation layer) ─── */
+  .designer-notes{margin-top:16px;border:1px solid #C3D4F7;border-radius:8px;background:#F7F9FF;overflow:hidden;animation:fadeIn .3s ease}
+  .designer-notes-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #C3D4F7;background:#EDF2FF}
+  .designer-notes-header-left{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#0747A6;text-transform:uppercase;letter-spacing:.3px}
+  .designer-notes-header-left svg{width:14px;height:14px}
+  .designer-notes-avatar{width:20px;height:20px;border-radius:50%;background:var(--panel-accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:700}
+  .designer-notes-actions{display:flex;gap:4px}
+  .designer-notes-edit{border:none;background:none;color:var(--jira-blue);font-size:12px;font-weight:600;cursor:pointer;padding:2px 6px;border-radius:4px}
+  .designer-notes-edit:hover{background:#DEEBFF}
+  .designer-notes-delete{border:none;background:none;color:var(--jira-text-muted);font-size:12px;font-weight:500;cursor:pointer;padding:2px 6px;border-radius:4px}
+  .designer-notes-delete:hover{background:#FFEBE6;color:#DE350B}
+  .designer-notes-body{padding:12px 14px}
+  .designer-notes-body p{font-size:13px;line-height:1.6;color:var(--jira-text);white-space:pre-wrap}
+  .designer-notes-meta{font-size:11px;color:var(--jira-text-muted);margin-top:8px}
+
+  /* ─── Agent handoff card ─── */
+  .handoff-card{margin-top:16px;border:1px solid #C3D4F7;border-radius:8px;background:#F7F9FF;overflow:hidden;animation:fadeIn .3s ease}
+  .handoff-header{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #C3D4F7;background:#EDF2FF}
+  .handoff-header svg{width:18px;height:18px;flex-shrink:0}
+  .handoff-header span{font-size:12.5px;font-weight:700;color:#0747A6}
+  .handoff-body{padding:14px}
+  .handoff-body p{font-size:12.5px;line-height:1.6;color:var(--jira-text)}
+  .handoff-agent{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;background:#fff;border:1px solid #C3D4F7;border-radius:6px}
+  .handoff-agent-icon{width:28px;height:28px;border-radius:6px;background:linear-gradient(135deg,#A259FF,#6C3EFF);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .handoff-agent-icon svg{width:14px;height:14px;fill:#fff}
+  .handoff-agent-info{flex:1}
+  .handoff-agent-name{font-size:12px;font-weight:700;color:var(--jira-text)}
+  .handoff-agent-status{font-size:11px;color:var(--jira-text-muted);display:flex;align-items:center;gap:4px;margin-top:1px}
+  .handoff-agent-status .pulse{width:6px;height:6px;border-radius:50%;background:#36B37E;animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .handoff-notify{font-size:11.5px;color:var(--jira-text-muted);margin-top:10px;display:flex;align-items:center;gap:6px}
+  .handoff-notify svg{width:14px;height:14px;flex-shrink:0}
+
+  /* ─── Tool picker popover ─── */
+  .tool-popover{position:absolute;bottom:calc(100% + 8px);left:0;right:0;background:#fff;border:1px solid var(--jira-border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:50;animation:fadeIn .15s ease;overflow:hidden}
+  .tool-popover-header{padding:10px 14px 6px;font-size:11px;font-weight:700;color:var(--jira-text-muted);text-transform:uppercase;letter-spacing:.4px}
+  .tool-option{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;transition:background .1s}
+  .tool-option:hover{background:#F4F5F7}
+  .tool-option:last-child{border-bottom:none}
+  .tool-option-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .tool-option-icon svg{width:18px;height:18px}
+  .tool-option-icon.figma{background:#F3EEFF}
+  .tool-option-icon.copilot{background:#E8F5E9}
+  .tool-option-icon.claude{background:#FFF3E0}
+  .tool-option-info{flex:1}
+  .tool-option-name{font-size:13px;font-weight:600;color:var(--jira-text)}
+  .tool-option-desc{font-size:11px;color:var(--jira-text-muted);margin-top:1px}
+
+  /* ─── Bot comment ─── */
+  .comment-bot .comment-avatar{background:linear-gradient(135deg,#0B6E6E,#0A5C5C);color:#fff}
+  .comment-tag{background:#DEEBFF;color:#0747A6;padding:1px 6px;border-radius:3px;font-size:11.5px;font-weight:600;text-decoration:none}
+  .comment-tag:hover{background:#B3D4FF}
+  .comment-questions{margin-top:8px;padding-left:0;list-style:none;counter-reset:q}
+  .comment-questions li{counter-increment:q;font-size:12px;line-height:1.55;color:var(--jira-text-secondary);margin-bottom:6px;padding-left:20px;position:relative}
+  .comment-questions li::before{content:counter(q) ".";position:absolute;left:0;font-weight:700;color:var(--jira-text-muted)}
+
+  /* Scrollbar */
+  ::-webkit-scrollbar{width:6px}
+  ::-webkit-scrollbar-thumb{background:#C1C7D0;border-radius:3px}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  .fade-in{animation:fadeIn .3s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  .spin{animation:spinAnim 1s linear infinite}
+  @keyframes spinAnim{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- ─── Top bar ─── -->
+<header class="topbar">
+  <a class="topbar-logo" href="#">
+    <svg viewBox="0 0 32 32" fill="none"><defs><linearGradient id="jg" x1="16" y1="2" x2="16" y2="30" gradientUnits="userSpaceOnUse"><stop stop-color="#2684FF"/><stop offset="1" stop-color="#0052CC"/></linearGradient></defs><path d="M15.52 2H4.64a2.64 2.64 0 00-2.64 2.64v10.88L13.12 4.4A2.64 2.64 0 0115.52 2z" fill="url(#jg)"/><path d="M13.12 4.4L2 15.52 13.12 26.64a2.64 2.64 0 003.76 0L28.0 15.52z" fill="#2684FF"/><path d="M16.88 15.52L28 4.4l-1.08-1.08A2.64 2.64 0 0025.04 2.64L16.88 15.52z" fill="url(#jg)" opacity=".65"/><path d="M2 15.52l11.12 11.12L28 11.76v3.76L16.88 26.64a2.64 2.64 0 01-3.76 0L2 15.52z" fill="#2684FF" opacity=".65"/></svg>
+    Jira
+  </a>
+  <nav class="topbar-nav">
+    <span class="topbar-nav-item">Your work</span>
+    <span class="topbar-nav-item">Projects</span>
+    <span class="topbar-nav-item">Filters</span>
+    <span class="topbar-nav-item">Dashboards</span>
+  </nav>
+  <div class="topbar-search"><input type="text" placeholder="Search"></div>
+  <div class="topbar-right">
+    <button class="btn-create"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg> Create</button>
+    <div class="topbar-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 002 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/></svg></div>
+    <div class="topbar-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.63-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1115.6 12 3.6 3.6 0 0112 15.6z"/></svg></div>
+    <div class="topbar-avatar">NM</div>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- ─── Sidebar ─── -->
+  <aside class="sidebar">
+    <div style="padding:0 8px">
+      <div class="sidebar-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg> For you</div>
+      <div class="sidebar-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 3a9 9 0 00-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0013 21a9 9 0 000-18z"/></svg> Recent <span class="sidebar-chevron">›</span></div>
+      <div class="sidebar-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg> Starred <span class="sidebar-chevron">›</span></div>
+      <div class="sidebar-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></svg> Apps</div>
+      <div class="sidebar-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg> Plans</div>
+    </div>
+    <div class="sidebar-divider"></div>
+    <div style="padding:0 8px">
+      <div class="sidebar-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg> Spaces</div>
+    </div>
+    <div class="sidebar-label" style="margin-top:4px">Recent</div>
+    <div style="padding:0 8px">
+      <div class="sidebar-project" style="background:#E9F2FF;border-radius:6px">
+        <div class="sidebar-project-icon">CP</div>
+        Workplace Solutions
+      </div>
+    </div>
+    <div style="padding:0 8px;margin-top:2px">
+      <div class="sidebar-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93z"/></svg> More spaces <span class="sidebar-chevron">›</span></div>
+    </div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-label">Recommended</div>
+    <div style="padding:0 8px">
+      <div class="sidebar-item" style="font-size:13px"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg> Create a roadmap <span style="background:#E9F2FF;color:var(--jira-blue);padding:1px 6px;border-radius:3px;font-size:10px;font-weight:700;margin-left:4px">TRY</span></div>
+      <div class="sidebar-item" style="font-size:13px"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/></svg> Browse templates</div>
+    </div>
+    <div class="sidebar-divider"></div>
+    <div style="padding:0 8px">
+      <div class="sidebar-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg> Filters</div>
+      <div class="sidebar-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg> Dashboards</div>
+    </div>
+    <div class="sidebar-divider"></div>
+    <div style="padding:0 8px">
+      <div class="sidebar-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg> Goals</div>
+      <div class="sidebar-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg> Teams</div>
+      <div class="sidebar-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/></svg> Projects</div>
+    </div>
+  </aside>
+
+  <!-- ─── Main content area ─── -->
+  <div class="main-content" id="mainContent">
+
+    <!-- ═══ LIST VIEW ═══ -->
+    <div class="list-view" id="listView">
+      <div class="project-breadcrumb">Spaces</div>
+      <div class="project-header">
+        <div class="project-header-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg></div>
+        <h1>Workplace Solutions</h1>
+      </div>
+
+      <div class="project-tabs">
+        <div class="project-tab"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg> Summary</div>
+        <div class="project-tab active"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg> List</div>
+        <div class="project-tab"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3v18h18V3H3zm8 16H5v-6h6v6zm0-8H5V5h6v6zm8 8h-6v-6h6v6zm0-8h-6V5h6v6z"/></svg> Board</div>
+      </div>
+
+      <div class="list-toolbar">
+        <div class="toolbar-btn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L9.5 8.5 2 12l7.5 3.5L12 22l2.5-6.5L22 12l-7.5-3.5z"/></svg> Ask AI</div>
+        <input type="text" class="toolbar-search" placeholder="Search work">
+        <div class="toolbar-avatar">NM</div>
+        <div class="toolbar-btn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg> Filter</div>
+        <div class="toolbar-btn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3z"/></svg> Group</div>
+        <div class="toolbar-right">Saved filters ▾</div>
+      </div>
+
+      <table class="ticket-table">
+        <thead><tr><th style="width:40px"></th><th>Work</th><th>Assignee</th><th>Reporter</th><th>Priority</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr data-ticket="scrum1">
+            <td><input type="checkbox" style="opacity:.4"></td>
+            <td><div class="td-work"><div class="task-icon"><svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></div><span class="td-key">SCRUM-1</span><span class="td-summary">EQUITY-2847 — Grant acceptance reminder flow</span></div></td>
+            <td><div class="td-user"><div class="td-avatar">NM</div> nihel mouelhi</div></td>
+            <td><div class="td-user"><div class="td-avatar" style="background:#8777D9;color:#fff">SK</div> Sarah Kim</div></td>
+            <td><div class="td-priority"><svg viewBox="0 0 24 24" fill="#FF991F"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg> Medium</div></td>
+            <td><div class="td-status"><select><option>TO DO</option></select></div></td>
+          </tr>
+          <tr data-ticket="scrum2">
+            <td><input type="checkbox" style="opacity:.4"></td>
+            <td><div class="td-work"><div class="task-icon"><svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></div><span class="td-key">SCRUM-2</span><span class="td-summary">EQUITY-3102 — Grant acceptance confirmation screen for first-time acceptors</span></div></td>
+            <td><div class="td-user"><div class="td-avatar">NM</div> nihel mouelhi</div></td>
+            <td><div class="td-user"><div class="td-avatar" style="background:#8777D9;color:#fff">SK</div> Sarah Kim</div></td>
+            <td><div class="td-priority"><svg viewBox="0 0 24 24" fill="#FF991F"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg> Medium</div></td>
+            <td><div class="td-status"><select><option>TO DO</option></select></div></td>
+          </tr>
+          <tr data-ticket="scrum3">
+            <td><input type="checkbox" style="opacity:.4"></td>
+            <td><div class="td-work"><div class="task-icon"><svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></div><span class="td-key">SCRUM-3</span><span class="td-summary">EQUITY-2910 — Bulk grant status view</span></div></td>
+            <td><div class="td-user"><div class="td-avatar">NM</div> nihel mouelhi</div></td>
+            <td><div class="td-user"><div class="td-avatar" style="background:#8777D9;color:#fff">SK</div> Sarah Kim</div></td>
+            <td><div class="td-priority"><svg viewBox="0 0 24 24" fill="#FF991F"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg> Medium</div></td>
+            <td><div class="td-status"><select><option>TO DO</option></select></div></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="table-footer">3 of 3 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="opacity:.4"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></div>
+    </div>
+
+    <!-- ═══ DETAIL VIEW ═══ -->
+    <div class="detail-view" id="detailView">
+      <div class="detail-back" id="backBtn">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        Back to list
+      </div>
+      <div class="detail-columns">
+        <!-- Ticket content -->
+        <div class="ticket-col" id="ticketCol">
+          <div class="breadcrumb">
+            <a href="#">Spaces</a><span class="sep">/</span>
+            <a href="#">Workplace Solutions</a><span class="sep">/</span>
+            <span id="breadcrumbKey"></span>
+          </div>
+          <div id="ticketContent"></div>
+        </div>
+
+        <!-- AI Panel -->
+        <div class="panel-col">
+          <div class="panel-header">
+            <div class="panel-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L9.5 8.5 2 12l7.5 3.5L12 22l2.5-6.5L22 12l-7.5-3.5z"/></svg>
+              Design Pipeline
+            </div>
+            <div class="panel-subtitle">AI-powered design intake analysis</div>
+          </div>
+          <div class="panel-body">
+            <button class="analyze-btn" id="analyzeBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              Analyze ticket
+            </button>
+            <div id="responseArea">
+              <div class="panel-empty">
+                <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L9.5 8.5 2 12l7.5 3.5L12 22l2.5-6.5L22 12l-7.5-3.5z"/></svg>
+                <div>Click <strong>Analyze</strong> to evaluate this ticket against design intake criteria.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const state = { currentTicket: null, analyzed: {}, loading: false, notes: {} };
+
+const tickets = {
+  scrum1: {
+    key: 'SCRUM-1',
+    title: 'EQUITY-2847 — Grant acceptance reminder flow',
+    type: 'Story', priority: 'Medium', priorityColor: '#FF991F',
+    reporter: 'Sarah Kim', assignee: 'nihel mouelhi',
+    component: 'Client Platform — Grants', sprint: 'SCRUM Sprint 1',
+    html: `<div class="ticket-section"><h3>Description</h3><p>Employees aren't accepting their equity grants in time. The company loses money on expired grants and we get support tickets from employees who missed the deadline. We need to remind them and make acceptance easier.</p></div>
+    <div class="ticket-section"><h3>Acceptance criteria</h3><ul><li>Employees get reminded before their grant acceptance window closes</li><li>The grant acceptance flow should be clearer</li><li>Design for web; mobile can come later</li></ul></div>
+    <div class="ticket-section"><h3>Notes</h3><ul><li>Sales has been asking for this for Q2</li><li>Talk to Priya about the backend if needed</li></ul></div>`,
+    comments: `<div class="comment"><div class="comment-avatar">SK</div><div class="comment-body"><span class="comment-author">Sarah Kim<span class="comment-date">2 days ago</span></span><p class="comment-text">Just a heads up — this is related to EQUITY-2847. The support team flagged this as a top-5 issue last quarter. Let's prioritize the reminder piece first.</p></div></div>
+    <div class="comment"><div class="comment-avatar">PD</div><div class="comment-body"><span class="comment-author">Priya Desai<span class="comment-date">1 day ago</span></span><p class="comment-text">Backend can expose grant expiry dates via the existing grants API. Happy to chat about notification scheduling when design is ready.</p></div></div>`
+  },
+  scrum2: {
+    key: 'SCRUM-2',
+    title: 'EQUITY-3102 — Grant acceptance confirmation screen for first-time acceptors',
+    type: 'Story', priority: 'Medium', priorityColor: '#FF991F',
+    reporter: 'Sarah Kim', assignee: 'nihel mouelhi',
+    component: 'Client Platform — Grants', sprint: 'SCRUM Sprint 1',
+    html: `<div class="ticket-section"><h3>Description</h3><p>First-time grant acceptors currently see the same confirmation screen as repeat acceptors, which assumes familiarity with equity terminology. Support tickets show 40% of first-time acceptors call support within 24 hours of accepting, asking "what happens next?" and "did it go through?"</p><p style="margin-top:10px">We need a first-time-acceptor-specific confirmation screen that reassures them the acceptance was processed and sets expectations for what happens next (vesting starts, first statement available in 30 days, contact info for questions).</p></div>
+    <div class="ticket-section"><h3>User</h3><p>Employees (clients) accepting their first equity grant. Identified by <code>is_first_grant: true</code> on the user record.</p></div>
+    <div class="ticket-section"><h3>Acceptance criteria</h3><ul><li><strong>Must-have:</strong> Distinct confirmation screen shown only to first-time acceptors on web</li><li><strong>Must-have:</strong> Clear confirmation that acceptance was processed (transaction ID shown)</li><li><strong>Must-have:</strong> Three next-step expectations communicated (vesting timeline, first statement, support contact)</li><li><strong>Must-have:</strong> WCAG 2.1 AA compliant, screen-reader tested</li><li><strong>Nice to have:</strong> Option to download acceptance confirmation as PDF</li><li><strong>Out of scope:</strong> Mobile app, email confirmations (separate ticket), multi-language</li></ul></div>
+    <div class="ticket-section"><h3>States to design</h3><ul><li>Happy path: Grant accepted successfully, confirmation shown</li><li>Failure: Backend processing delay (&gt;10s) — show loading state with reassurance</li></ul></div>
+    <div class="ticket-section"><h3>Dependencies</h3><ul><li>Backend: <code>is_first_grant</code> flag exists (confirmed with Priya)</li><li>Content: Legal team must approve next-step copy before launch</li></ul></div>
+    <div class="ticket-section"><h3>Notes</h3><ul><li>Target ship: end of Q2</li><li>Metrics: Reduce first-time-acceptor support calls by 30%</li></ul></div>`,
+    comments: `<div class="comment"><div class="comment-avatar">SK</div><div class="comment-body"><span class="comment-author">Sarah Kim<span class="comment-date">3 days ago</span></span><p class="comment-text">I've attached the support ticket analysis in Confluence. The 40% stat comes from Q1 data — support team confirmed it's still trending the same in Q2.</p></div></div>`
+  },
+  scrum3: {
+    key: 'SCRUM-3',
+    title: 'EQUITY-2910 — Bulk grant status view',
+    type: 'Task', priority: 'High', priorityColor: '#FF5630',
+    reporter: 'Sarah Kim', assignee: 'nihel mouelhi',
+    component: 'Grants', sprint: 'SCRUM Sprint 1',
+    html: `<div class="ticket-section"><h3>Description</h3><p>Users need a way to see the status of multiple grants at once. Right now they have to click into each grant individually, which is time-consuming. Build a bulk view that shows all grants with their current status (accepted, pending, expired, etc.) in one place.</p></div>
+    <div class="ticket-section"><h3>Acceptance criteria</h3><ul><li>Show all grants in a single view</li><li>Filter by status</li><li>Sortable columns</li><li>Export to CSV</li></ul></div>
+    <div class="ticket-section"><h3>Notes</h3><ul><li>Needed ASAP</li><li>Should match our existing table patterns</li></ul></div>`,
+    comments: `<div class="comment"><div class="comment-avatar">SK</div><div class="comment-body"><span class="comment-author">Sarah Kim<span class="comment-date">5 days ago</span></span><p class="comment-text">Adding this to the sprint. Ops team has been asking for this — they're currently exporting manually from the database.</p></div></div>
+    <div class="comment"><div class="comment-avatar">NM</div><div class="comment-body"><span class="comment-author">nihel mouelhi<span class="comment-date">4 days ago</span></span><p class="comment-text">Quick question — is this for internal ops or for employees on the client platform? The requirements would be quite different.</p></div></div>`
+  }
+};
+
+function showList() {
+  document.getElementById('listView').style.display = 'block';
+  document.getElementById('detailView').style.display = 'none';
+  document.getElementById('detailView').classList.remove('active');
+  state.currentTicket = null;
+}
+
+function showDetail(id) {
+  state.currentTicket = id;
+  const t = tickets[id];
+  document.getElementById('listView').style.display = 'none';
+  document.getElementById('detailView').style.display = '';
+  document.getElementById('detailView').classList.add('active');
+  document.getElementById('breadcrumbKey').textContent = t.key;
+
+  const prioIcon = t.priority === 'High'
+    ? `<svg viewBox="0 0 24 24" fill="${t.priorityColor}"><path d="M7 14l5-5 5 5z"/></svg>`
+    : `<svg viewBox="0 0 24 24" fill="${t.priorityColor}"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>`;
+
+  const reporterInitials = t.reporter.split(' ').map(w => w[0]).join('').substring(0,2).toUpperCase();
+  document.getElementById('ticketContent').innerHTML = `
+    <div class="ticket-header">
+      <div class="ticket-title">${t.title}</div>
+      <div class="ticket-meta"><span class="status-pill status-todo">To Do</span></div>
+    </div>
+    <div class="details-panel" id="detailsPanel">
+      <div class="details-header" id="detailsToggle">
+        <div class="details-header-left">
+          <svg class="details-chevron" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+          Details
+        </div>
+        <svg class="details-gear" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1115.6 12 3.6 3.6 0 0112 15.6z"/></svg>
+      </div>
+      <div class="details-body"><div class="details-grid">
+        <div class="details-row"><div class="details-label">Assignee</div><div class="details-value"><div class="details-avatar">NM</div> ${t.assignee}</div></div>
+        <div class="details-row"><div class="details-label">Reporter</div><div class="details-value"><div class="details-avatar" style="background:#8777D9;color:#fff">${reporterInitials}</div> ${t.reporter}</div></div>
+        <div class="details-row"><div class="details-label">Priority</div><div class="details-value"><span class="priority-badge">${prioIcon} ${t.priority}</span></div></div>
+        <div class="details-row"><div class="details-label">Type</div><div class="details-value">${t.type}</div></div>
+        <div class="details-row"><div class="details-label">Component</div><div class="details-value">${t.component}</div></div>
+        <div class="details-row"><div class="details-label">Sprint</div><div class="details-value"><a class="details-sprint-link" href="#">${t.sprint}</a></div></div>
+        <div class="details-row"><div class="details-label">Labels</div><div class="details-value"><span class="details-none">None</span></div></div>
+        <div class="details-row"><div class="details-label">Due date</div><div class="details-value"><span class="details-none">None</span></div></div>
+        <div class="details-row"><div class="details-label">Team</div><div class="details-value"><span class="details-none">None</span></div></div>
+        <div class="details-row"><div class="details-label">Story points</div><div class="details-value"><span class="details-none">None</span></div></div>
+      </div></div>
+    </div>
+    <div class="ticket-body">${t.html}</div>
+    <div class="comments-section"><h3>Comments</h3>${t.comments}</div>`;
+
+  document.getElementById('detailsToggle').addEventListener('click', () => {
+    document.getElementById('detailsPanel').classList.toggle('collapsed');
+  });
+
+  if (state.analyzed[id]) {
+    renderResponse(id);
+    setAnalyzed();
+  } else {
+    resetAnalyze();
+  }
+
+  document.querySelector('.ticket-col').scrollTop = 0;
+  document.querySelector('.panel-col').scrollTop = 0;
+}
+
+function resetAnalyze() {
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = false;
+  btn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg> Analyze ticket`;
+  document.getElementById('responseArea').innerHTML = `<div class="panel-empty"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L9.5 8.5 2 12l7.5 3.5L12 22l2.5-6.5L22 12l-7.5-3.5z"/></svg><div>Click <strong>Analyze</strong> to evaluate this ticket against design intake criteria.</div></div>`;
+}
+
+function setAnalyzed() {
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Analysis complete`;
+}
+
+function analyzeTicket() {
+  if (state.loading || !state.currentTicket) return;
+  state.loading = true;
+  const id = state.currentTicket;
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.innerHTML = `<svg class="spin" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4m0 12v4m-7.07-3.93l2.83-2.83m8.48-8.48l2.83-2.83M2 12h4m12 0h4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83"/></svg> Analyzing ticket...`;
+  document.getElementById('responseArea').innerHTML = `<div class="loading-state" style="padding:20px 0"><div class="skeleton h20 w60"></div><div class="skeleton w100"></div><div class="skeleton w80"></div><div class="skeleton w100"></div><div style="height:14px"></div><div class="skeleton h20 w40"></div><div class="skeleton w100"></div><div class="skeleton w60"></div><div style="height:14px"></div><div class="skeleton h20 w50"></div><div class="skeleton w100"></div><div class="skeleton w80"></div></div>`;
+  setTimeout(() => {
+    state.analyzed[id] = true;
+    state.loading = false;
+    renderResponse(id);
+    setAnalyzed();
+  }, 1600 + Math.random() * 800);
+}
+
+function renderResponse(id) {
+  const area = document.getElementById('responseArea');
+  if (id === 'scrum2') area.innerHTML = getScrum2Response();
+  else if (id === 'scrum1') area.innerHTML = getScrum1Response();
+  else if (id === 'scrum3') area.innerHTML = getScrum3Response();
+  if (state.notes[id]) renderDesignerNotes(id, state.notes[id]);
+}
+
+// ─── Event listeners ───
+document.getElementById('analyzeBtn').addEventListener('click', analyzeTicket);
+document.getElementById('backBtn').addEventListener('click', showList);
+document.querySelectorAll('.ticket-table tbody tr').forEach(row => {
+  row.addEventListener('click', e => {
+    if (e.target.tagName === 'INPUT') return;
+    showDetail(row.dataset.ticket);
+  });
+});
+
+function getScrum2Response() {
+  return `<div class="fade-in">
+  <div class="response-status"><span class="response-pill pill-green"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg> Brief ready</span><span class="response-confidence">Confidence: High</span></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg> Product ask</div><p>Design a distinct confirmation screen shown only to first-time grant acceptors on the client platform (web) that confirms their acceptance was processed and sets clear expectations for what happens next.</p></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg> User &amp; context</div><ul><li><strong>Role:</strong> Client / employee — first-time grant acceptors</li><li><strong>Surface:</strong> Client platform</li><li><strong>Platform:</strong> Web only</li><li><strong>Identifier:</strong> <code style="background:#F1F2F4;padding:1px 6px;border-radius:3px;font-size:12px;color:#403294">is_first_grant: true</code></li></ul></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Problem statement</div><p>First-time grant acceptors currently see the same confirmation screen as repeat acceptors. This screen assumes familiarity with equity terminology. 40% of first-time acceptors call support within 24 hours, asking "what happens next?" and "did it go through?"</p></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg> Requirements</div><div style="margin-bottom:10px"><div style="font-size:11px;font-weight:700;color:#006644;margin-bottom:6px">MUST HAVE</div><ul><li>Distinct confirmation screen shown only to first-time acceptors on web</li><li>Clear confirmation that acceptance was processed (transaction ID shown)</li><li>Three next-step expectations: vesting timeline, first statement availability, support contact</li><li>WCAG 2.1 AA compliant, screen-reader tested</li></ul></div><div style="margin-bottom:10px"><div style="font-size:11px;font-weight:700;color:var(--jira-text-muted);margin-bottom:6px">NICE TO HAVE</div><ul><li>Option to download acceptance confirmation as PDF</li></ul></div><div class="out-of-scope"><div style="font-size:11px;font-weight:700;color:var(--jira-text-muted);margin-bottom:6px">OUT OF SCOPE</div><ul><li>Mobile app</li><li>Email confirmations (separate ticket)</li><li>Multi-language support</li></ul></div></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/></svg> States to design</div><ul><li><strong>Happy path:</strong> Grant accepted — confirmation screen with transaction ID and next steps</li><li><strong>Failure state:</strong> Backend processing delay (&gt;10s) — loading state with reassurance messaging</li></ul></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg> Dependencies</div><ul><li><strong>Backend:</strong> <code style="background:#F1F2F4;padding:1px 6px;border-radius:3px;font-size:12px;color:#403294">is_first_grant</code> flag exists on user record (confirmed)</li><li><strong>Content:</strong> Legal team must approve next-step copy before launch</li></ul></div>
+  <div class="section-divider"></div>
+  <div style="font-size:12px;font-weight:700;color:var(--jira-text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;display:flex;align-items:center;gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="var(--amber-accent)"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Edge cases detected</div>
+  <div class="edge-case-card"><div class="ec-title"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Complete backend failure (not just delay)</div><div class="ec-body">Brief covers &gt;10s delay but not outright transaction failure. Showing "acceptance processed" when it failed creates compliance and trust risk.</div><div class="ec-decision needs-clarification">⚠ Needs reporter clarification — failure recovery path undefined</div></div>
+  <div class="edge-case-card"><div class="ec-title"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Grant type variation in vesting content</div><div class="ec-body">Vesting timeline differs by grant type: RSUs vest automatically, options require exercise decisions, ESPP has purchase windows. A single message may mislead.</div><div class="ec-decision design-decision">✓ Design decision — use grant-type-aware content templates with legal review for each variant</div></div>
+  <div class="edge-case-card"><div class="ec-title"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Returning to confirmation after navigation</div><div class="ec-body">If the confirmation screen is ephemeral, employees who close the tab lose their transaction ID — recreating the exact support problem this ticket solves.</div><div class="ec-decision design-decision">✓ Design decision — make confirmation retrievable from the grant detail page as a persistent "accepted" state</div></div>
+  <div class="panel-actions"><button class="btn-primary btn-blue" data-action="figma">Send to Exploration Agent</button><button class="btn-secondary" data-action="edit">Edit brief</button></div></div>`;
+}
+
+function getScrum1Response() {
+  return `<div class="fade-in">
+  <div class="response-status"><span class="response-pill pill-amber"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Review assumptions</span><span class="response-confidence">Confidence: Medium</span></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg> Product ask</div><p>Design a reminder mechanism on the client platform (web) that notifies employees when their equity grant acceptance window is approaching its deadline, and improve the clarity of the existing acceptance flow.</p></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg> User &amp; context</div><ul><li><strong>Role:</strong> Client / employee</li><li><strong>Surface:</strong> Client platform</li><li><strong>Platform:</strong> Web only (mobile deferred)</li></ul></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Problem statement</div><p>Employees aren't accepting their equity grants before the acceptance window closes. The company loses money on expired grants and the support team receives tickets from employees who missed their deadline. No proactive reminder mechanism exists today.</p></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg> Requirements</div><div style="margin-bottom:10px"><div style="font-size:11px;font-weight:700;color:#006644;margin-bottom:6px">MUST HAVE</div><ul><li>Employees get reminded before their grant acceptance window closes</li><li>The grant acceptance flow should be clearer</li></ul></div>
+  <div class="assumption-callout"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg><div><strong>Assumed: Reminders are in-app notifications on the client platform dashboard.</strong> The ticket says "remind them" but doesn't specify the channel. Email, SMS, and push notifications are not assumed in scope. Confirm?</div></div>
+  <div class="assumption-callout" style="margin-top:6px"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg><div><strong>Assumed: Reminder cadence is 30 days, 7 days, and 1 day before grant expiry.</strong> The ticket says "before their grant acceptance window closes" but doesn't specify timing or frequency. Confirm?</div></div>
+  <div class="out-of-scope" style="margin-top:10px"><div style="font-size:11px;font-weight:700;color:var(--jira-text-muted);margin-bottom:6px">OUT OF SCOPE</div><ul><li>Mobile (explicitly deferred)</li></ul></div></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/></svg> States to design</div><ul><li><strong>Happy path:</strong> Employee receives reminder, clicks through, completes acceptance</li><li><strong>Edge/failure:</strong> None specified in ticket</li></ul>
+  <div class="assumption-callout" style="margin-top:8px"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg><div><strong>Assumed: "Clearer" refers to improving content and messaging within the existing acceptance flow</strong> — not a full architectural redesign. Confirm?</div></div></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg> Dependencies</div><ul><li><strong>Backend:</strong> "Talk to Priya about the backend if needed" — no confirmed capabilities</li></ul>
+  <div class="assumption-callout" style="margin-top:8px"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg><div><strong>Assumed: This ticket covers the reminder mechanism as the primary deliverable,</strong> with acceptance flow clarity as secondary. Confirm?</div></div></div>
+  <div class="section-divider"></div>
+  <div style="font-size:12px;font-weight:700;color:var(--jira-text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;display:flex;align-items:center;gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="var(--amber-accent)"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Edge cases detected</div>
+  <div class="edge-case-card"><div class="ec-title"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Grant window already expired when reminder is seen</div><div class="ec-body">Employee may not log in until after their window has closed. The reminder would be visible but acceptance impossible.</div><div class="ec-decision needs-clarification">⚠ Needs reporter clarification — can admins extend expired windows?</div></div>
+  <div class="edge-case-card"><div class="ec-title"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Acceptance blockers (missing tax forms or terms)</div><div class="ec-body">Employee clicks reminder but can't complete acceptance due to missing W-8/W-9 or unacknowledged terms — creating frustration and more support tickets.</div><div class="ec-decision needs-clarification">⚠ Needs reporter clarification — should reminder surface prerequisite status?</div></div>
+  <div class="edge-case-card"><div class="ec-title"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Multi-grant employees with different expiry dates</div><div class="ec-body">Employee with multiple grants expiring at different times needs prioritized, consolidated reminders — not multiple independent notifications.</div><div class="ec-decision design-decision">✓ Design decision — consolidated reminder sorted by nearest deadline</div></div>
+  <div class="edge-case-card"><div class="ec-title"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Employees on leave or recently terminated</div><div class="ec-body">On-leave employees may not have platform access. Terminated employees may have post-termination acceptance windows with different deadlines.</div><div class="ec-decision design-decision">✓ Design decision — scope in-app reminder to active employees; flag offline population for follow-up</div></div>
+  <div class="panel-actions"><button class="btn-primary btn-blue" data-action="figma">Send to Exploration Agent</button><button class="btn-secondary" data-action="edit">Edit brief</button></div></div>`;
+}
+
+function getScrum3Response() {
+  return `<div class="fade-in">
+  <div class="response-status"><span class="response-pill pill-blue"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></svg> Needs input</span></div>
+  <div class="clarify-intro">This ticket is missing critical information required to produce a design brief. The pipeline identified <strong>3 missing critical fields</strong> and <strong>5 missing important fields</strong> that must be clarified before design can begin.</div>
+  <div class="missing-section"><h4>Missing critical information</h4><span class="missing-tag critical">User role</span><span class="missing-tag critical">Surface</span><span class="missing-tag critical">Platform scope</span></div>
+  <div class="missing-section"><h4>Missing important information</h4><span class="missing-tag important">Edge states</span><span class="missing-tag important">Accessibility</span><span class="missing-tag important">Content/tone</span><span class="missing-tag important">Scope boundaries</span><span class="missing-tag important">Dependencies</span></div>
+  <div class="section-divider"></div>
+  <div style="font-size:13px;font-weight:600;color:var(--jira-text);margin-bottom:12px">Clarifying questions for reporter</div>
+  <div class="clarify-question"><div class="clarify-num">1</div><div class="clarify-body"><strong>User role</strong><p>Which user role needs this bulk view — employees viewing their own grants on the client platform, or operations/admin staff viewing grants across all clients on the admin portal?</p></div></div>
+  <div class="clarify-question"><div class="clarify-num">2</div><div class="clarify-body"><strong>Surface</strong><p>Should this view live on the client platform, the admin portal, or both?</p></div></div>
+  <div class="clarify-question"><div class="clarify-num">3</div><div class="clarify-body"><strong>Platform scope</strong><p>Is this for web only, mobile only, or both? You mention matching "existing table patterns" — which surface's table patterns?</p></div></div>
+  <div class="clarify-question"><div class="clarify-num">4</div><div class="clarify-body"><strong>Grant volume</strong><p>Roughly how many grants would a typical user see in this view? This affects whether the design needs pagination, virtual scrolling, or other performance considerations.</p></div></div>
+  <div class="clarify-question"><div class="clarify-num">5</div><div class="clarify-body"><strong>Export scope</strong><p>For the CSV export, should it export all grants or only the currently filtered/visible set?</p></div></div>
+  <div class="panel-actions"><button class="btn-primary btn-blue" data-action="jira">Post questions on Jira</button><button class="btn-secondary" data-action="generate">Generate brief anyway</button></div></div>`;
+}
+
+function getScrum3GeneratedBrief() {
+  return `<div class="fade-in">
+  <div class="response-status"><span class="response-pill pill-amber"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg> Generated with gaps</span><span class="response-confidence">Confidence: Low</span></div>
+  <div class="gap-banner"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg><div>This brief was generated despite <strong>3 missing critical fields</strong>. Assumptions were made for: <span class="gap-tag">User role</span> <span class="gap-tag">Surface</span> <span class="gap-tag">Platform</span>. Review carefully before proceeding.</div></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg> Product ask</div><p>Design a bulk grant status view that lets users see the state of all their equity grants — accepted, pending, expired — in a single table, with filtering, sorting, and CSV export.</p></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg> User &amp; context</div><ul><li><strong>Role:</strong> <span style="color:#BF2600;font-weight:600">⚠ Assumed:</span> Operations / admin staff (based on Nihel's comment questioning this)</li><li><strong>Surface:</strong> <span style="color:#BF2600;font-weight:600">⚠ Assumed:</span> Admin portal</li><li><strong>Platform:</strong> <span style="color:#BF2600;font-weight:600">⚠ Assumed:</span> Web only</li></ul></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 15h2v2h-2zm0-8h2v6h-2zm1-5C6.47 2 2 6.5 2 12a10 10 0 0020 0c0-5.5-4.47-10-10-10zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg> Problem statement</div><p>Users must click into each grant individually to check its status. This is time-consuming when managing many grants, and the ops team is resorting to manual database exports.</p></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg> Requirements</div><div style="margin-bottom:10px"><div style="font-size:11px;font-weight:700;color:#006644;margin-bottom:6px">MUST HAVE</div><ul><li>All grants visible in a single table view</li><li>Filter by grant status (accepted, pending, expired)</li><li>Sortable columns</li><li>Export to CSV</li></ul></div>
+  <div class="out-of-scope" style="margin-top:10px"><div style="font-size:11px;font-weight:700;color:var(--jira-text-muted);margin-bottom:6px">OUT OF SCOPE</div><ul><li>None specified</li></ul></div></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/></svg> States to design</div><ul><li><strong>Happy path:</strong> User opens bulk view, sees all grants, applies filters, exports</li><li><strong>Empty state:</strong> No grants matching filter criteria</li><li><strong>Edge/failure:</strong> Large dataset (&gt;500 grants), CSV export timeout</li></ul></div>
+  <div class="brief-card"><div class="brief-card-header"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg> Dependencies</div><ul><li><strong>Data:</strong> Needs API endpoint for bulk grant retrieval with status filtering</li><li><strong>Patterns:</strong> Ticket references "existing table patterns" — needs alignment on which component library</li></ul></div>
+  <div class="panel-actions"><button class="btn-primary btn-blue" data-action="figma">Send to Exploration Agent</button><button class="btn-secondary" data-action="edit">Edit brief</button></div></div>`;
+}
+
+// ─── Toast notifications ───
+const toastEl = document.createElement('div');
+toastEl.className = 'toast';
+document.body.appendChild(toastEl);
+
+function showToast(icon, message) {
+  toastEl.innerHTML = icon + message;
+  toastEl.classList.add('show');
+  setTimeout(() => toastEl.classList.remove('show'), 3000);
+}
+
+const checkIcon = '<svg viewBox="0 0 24 24" fill="#57D9A3"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+const sendIcon = '<svg viewBox="0 0 24 24" fill="#4C9AFF"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>';
+
+// ─── Add notes modal ───
+function showNotesModal(existingNote) {
+  const overlay = document.createElement('div');
+  overlay.className = 'edit-overlay';
+  overlay.innerHTML = `<div class="edit-modal">
+    <div class="edit-modal-header"><h3>${existingNote ? 'Edit your notes' : 'Add designer notes'}</h3><button class="edit-modal-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></div>
+    <div class="edit-modal-body">
+      <div class="edit-field"><label>Your notes</label><textarea id="notesInput" placeholder="Add context, flag concerns, or note decisions for the designer...">${existingNote || ''}</textarea></div>
+      <div style="font-size:11.5px;color:var(--jira-text-muted);line-height:1.5">Your notes will be attached alongside the AI-generated analysis. The original brief is not modified.</div>
+    </div>
+    <div class="edit-modal-footer"><button class="edit-cancel">Cancel</button><button class="edit-save">${existingNote ? 'Update notes' : 'Add notes'}</button></div>
+  </div>`;
+  document.body.appendChild(overlay);
+
+  const textarea = overlay.querySelector('#notesInput');
+  setTimeout(() => textarea.focus(), 100);
+
+  const close = () => overlay.remove();
+  overlay.querySelector('.edit-modal-close').addEventListener('click', close);
+  overlay.querySelector('.edit-cancel').addEventListener('click', close);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+  overlay.querySelector('.edit-save').addEventListener('click', () => {
+    const text = textarea.value.trim();
+    if (!text) { close(); return; }
+    const ticketId = state.currentTicket;
+    state.notes[ticketId] = text;
+    renderDesignerNotes(ticketId, text);
+    close();
+    showToast(checkIcon, 'Notes added to analysis');
+  });
+}
+
+function renderDesignerNotes(ticketId, text) {
+  let existing = document.getElementById('designerNotes');
+  if (existing) existing.remove();
+
+  const actionsEl = document.querySelector('.panel-actions');
+  if (!actionsEl) return;
+
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+  const notes = document.createElement('div');
+  notes.id = 'designerNotes';
+  notes.className = 'designer-notes';
+  notes.innerHTML = `
+    <div class="designer-notes-header">
+      <div class="designer-notes-header-left"><div class="designer-notes-avatar">NM</div> Designer notes</div>
+      <div class="designer-notes-actions"><button class="designer-notes-edit" id="editNotesBtn">Edit</button><button class="designer-notes-delete" id="deleteNotesBtn">Delete</button></div>
+    </div>
+    <div class="designer-notes-body">
+      <p>${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+      <div class="designer-notes-meta">nihel mouelhi &middot; ${timeStr}</div>
+    </div>`;
+  actionsEl.parentNode.insertBefore(notes, actionsEl);
+
+  notes.querySelector('#editNotesBtn').addEventListener('click', () => {
+    showNotesModal(state.notes[state.currentTicket]);
+  });
+  notes.querySelector('#deleteNotesBtn').addEventListener('click', () => {
+    delete state.notes[state.currentTicket];
+    notes.remove();
+    showToast(checkIcon, 'Notes removed');
+  });
+}
+
+// ─── Post questions as Jira comment ───
+function postQuestionsToJira(btn) {
+  btn.disabled = true;
+  btn.textContent = 'Posting...';
+  const t = tickets[state.currentTicket];
+  const questions = document.querySelectorAll('.clarify-question .clarify-body');
+  let questionListHTML = '';
+  questions.forEach(q => {
+    const strong = q.querySelector('strong')?.textContent || '';
+    const p = q.querySelector('p')?.textContent || '';
+    questionListHTML += `<li><strong>${strong}:</strong> ${p}</li>`;
+  });
+
+  setTimeout(() => {
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" style="vertical-align:-2px;margin-right:4px"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>Posted';
+    showToast(sendIcon, 'Clarifying questions posted to ' + t.key);
+
+    const commentSection = document.querySelector('.comments-section');
+    if (!commentSection) return;
+    const newComment = document.createElement('div');
+    newComment.className = 'comment comment-bot';
+    newComment.style.animation = 'fadeIn .3s ease';
+    newComment.innerHTML = `
+      <div class="comment-avatar"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2L9.5 8.5 2 12l7.5 3.5L12 22l2.5-6.5L22 12l-7.5-3.5z"/></svg></div>
+      <div class="comment-body">
+        <span class="comment-author">Design Pipeline Agent<span class="comment-date">just now</span></span>
+        <p class="comment-text">Hi <a class="comment-tag" href="#">@${t.reporter}</a>, the design pipeline reviewed this ticket and needs a few clarifications before producing a brief:</p>
+        <ol class="comment-questions">${questionListHTML}</ol>
+        <p class="comment-text" style="margin-top:8px">Once these are clarified, design exploration will start automatically. Thanks!</p>
+      </div>`;
+    commentSection.appendChild(newComment);
+
+    const ticketCol = document.querySelector('.ticket-col');
+    setTimeout(() => { ticketCol.scrollTop = ticketCol.scrollHeight; }, 100);
+  }, 1000);
+}
+
+// ─── Tool picker & handoff ───
+const toolOptions = [
+  { id: 'figma', name: 'Figma Make', desc: 'Generate design explorations in Figma', colorClass: 'figma', icon: '<svg viewBox="0 0 24 24" fill="#A259FF"><path d="M8 24c2.2 0 4-1.8 4-4v-4H8c-2.2 0-4 1.8-4 4s1.8 4 4 4zm0-20C5.8 4 4 5.8 4 8s1.8 4 4 4h4V4H8zm0 8c-2.2 0-4 1.8-4 4s1.8 4 4 4h4v-8H8zm8-8h-4v8h4c2.2 0 4-1.8 4-4s-1.8-4-4-4zm0 8a4 4 0 100 8 4 4 0 000-8z"/></svg>', agentName: 'Figma Make Agent' },
+  { id: 'copilot', name: 'Copilot', desc: 'Build a working prototype with Copilot', colorClass: 'copilot', icon: '<svg viewBox="0 0 24 24" fill="#2EA043"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>', agentName: 'Copilot Agent' },
+  { id: 'claude', name: 'Claude Code', desc: 'Generate a coded prototype with Claude', colorClass: 'claude', icon: '<svg viewBox="0 0 24 24" fill="#D97706"><path d="M12 2L9.5 8.5 2 12l7.5 3.5L12 22l2.5-6.5L22 12l-7.5-3.5z"/></svg>', agentName: 'Claude Code Agent' }
+];
+
+function showToolPicker(btn) {
+  let existing = document.querySelector('.tool-popover');
+  if (existing) { existing.remove(); return; }
+
+  const actionsEl = btn.closest('.panel-actions');
+  actionsEl.style.position = 'relative';
+
+  const popover = document.createElement('div');
+  popover.className = 'tool-popover';
+  popover.innerHTML = '<div class="tool-popover-header">Exploration agent will use</div>' +
+    toolOptions.map(t => `<div class="tool-option" data-tool="${t.id}"><div class="tool-option-icon ${t.colorClass}">${t.icon}</div><div class="tool-option-info"><div class="tool-option-name">${t.name}</div><div class="tool-option-desc">${t.desc}</div></div></div>`).join('');
+  actionsEl.appendChild(popover);
+
+  popover.querySelectorAll('.tool-option').forEach(opt => {
+    opt.addEventListener('click', () => {
+      const tool = toolOptions.find(t => t.id === opt.dataset.tool);
+      popover.remove();
+      sendToTool(btn, tool);
+    });
+  });
+
+  setTimeout(() => {
+    const dismiss = (e) => { if (!popover.contains(e.target) && !btn.contains(e.target)) { popover.remove(); document.removeEventListener('click', dismiss); } };
+    document.addEventListener('click', dismiss);
+  }, 10);
+}
+
+function sendToTool(btn, tool) {
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+  const t = tickets[state.currentTicket];
+
+  setTimeout(() => {
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" style="vertical-align:-2px;margin-right:4px"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>Sent';
+    showToast(tool.icon, 'Brief sent to ' + tool.name);
+
+    const actionsEl = btn.closest('.panel-actions');
+    if (!actionsEl) return;
+
+    const handoff = document.createElement('div');
+    handoff.className = 'handoff-card';
+    handoff.innerHTML = `
+      <div class="handoff-header">
+        ${tool.icon}
+        <span>Handed off to Exploration Agent via ${tool.name}</span>
+      </div>
+      <div class="handoff-body">
+        <p>The design brief for <strong>${t.key}</strong> has been sent to the next stage of the pipeline.</p>
+        <div class="handoff-agent">
+          <div class="handoff-agent-icon ${tool.colorClass}">${tool.icon}</div>
+          <div class="handoff-agent-info">
+            <div class="handoff-agent-name">${tool.agentName}</div>
+            <div class="handoff-agent-status"><span class="pulse"></span> Starting design explorations...</div>
+          </div>
+        </div>
+        <div class="handoff-notify">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 002 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+          You'll receive a Teams notification when explorations are ready for review.
+        </div>
+      </div>`;
+    actionsEl.parentNode.insertBefore(handoff, actionsEl.nextSibling);
+
+    const panelCol = document.querySelector('.panel-col');
+    setTimeout(() => { panelCol.scrollTop = panelCol.scrollHeight; }, 100);
+  }, 1000);
+}
+
+// ─── Delegate clicks on action buttons ───
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.btn-primary');
+  if (btn && !btn.disabled) {
+    const action = btn.dataset.action;
+    if (action === 'figma') showToolPicker(btn);
+    else if (action === 'jira') postQuestionsToJira(btn);
+    return;
+  }
+  const secBtn = e.target.closest('.btn-secondary');
+  if (secBtn && !secBtn.disabled) {
+    const action = secBtn.dataset.action;
+    if (action === 'edit') {
+      showNotesModal(state.notes[state.currentTicket] || '');
+    } else if (action === 'generate') {
+      secBtn.disabled = true;
+      secBtn.textContent = 'Generating...';
+      const area = document.getElementById('responseArea');
+      setTimeout(() => {
+        area.innerHTML = `<div class="loading-state" style="padding:20px 0"><div class="skeleton h20 w60"></div><div class="skeleton w100"></div><div class="skeleton w80"></div><div class="skeleton w100"></div><div style="height:14px"></div><div class="skeleton h20 w40"></div><div class="skeleton w100"></div><div class="skeleton w60"></div><div style="height:14px"></div><div class="skeleton h20 w50"></div><div class="skeleton w100"></div><div class="skeleton w80"></div></div>`;
+        setTimeout(() => {
+          area.innerHTML = getScrum3GeneratedBrief();
+          const id = state.currentTicket;
+          if (state.notes[id]) renderDesignerNotes(id, state.notes[id]);
+          showToast(checkIcon, 'Brief generated with assumptions — review recommended');
+          document.querySelector('.panel-col').scrollTop = 0;
+        }, 2000);
+      }, 400);
+    }
+  }
+});
+</script>
+</body>
+</html>
